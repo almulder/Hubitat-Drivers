@@ -2,6 +2,8 @@
  *  YoLink™ Finger / Garage Door Controller 2 (Local API Edition)
  *  © 2026 Albert Mulder
  *
+ *  1.2.3 - Accepts the app's temperatureScale() setup call, so clicking Done in the app no longer logs an
+ *          error for the Finger.
  *  1.2.2 - Audit fixes:
  *   - "pushed" now really fires only when a press is confirmed (Local API 000000, or the MQTT setState that
  *     follows a failed/unanswered request); it used to fire as soon as a command was requested, even when the
@@ -55,7 +57,7 @@ import groovy.json.JsonSlurper
 
 
 /* ============================ Version / Info ============================ */
-def clientVersion() { return "1.2.2" }
+def clientVersion() { return "1.2.3" }
 def driverName()    { return "YoLink™ Finger Device (Local API Edition)" }
 def copyright()     { return "<br>© 2025-" + new Date().format("yyyy") + " Albert Mulder. All rights reserved." }
 
@@ -196,6 +198,9 @@ void setDeviceToken(token) {
         logDebug("Device token updated")
     }
 }
+
+// Called by the app during setup (when you click Done). The Finger reports no temperatures.
+void temperatureScale(String scale) { /* no-op */ }
 
 /* ============================ Commands ============================ */
 
