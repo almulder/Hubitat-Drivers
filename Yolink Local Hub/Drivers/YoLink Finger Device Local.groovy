@@ -2,6 +2,7 @@
  *  YoLink™ Finger / Garage Door Controller 2 (Local API Edition)
  *  © 2026 Albert Mulder
  *
+ *  1.2.4 - rssi/signal hidden when the Local Hub reports 0 (it has no real signal reading).
  *  1.2.3 - Accepts the app's temperatureScale() setup call, so clicking Done in the app no longer logs an
  *          error for the Finger.
  *  1.2.2 - Audit fixes:
@@ -57,7 +58,7 @@ import groovy.json.JsonSlurper
 
 
 /* ============================ Version / Info ============================ */
-def clientVersion() { return "1.2.3" }
+def clientVersion() { return "1.2.4" }
 def driverName()    { return "YoLink™ Finger Device (Local API Edition)" }
 def copyright()     { return "<br>© 2025-" + new Date().format("yyyy") + " Albert Mulder. All rights reserved." }
 
@@ -798,10 +799,21 @@ def logDebug(msg) {
     if (settings?.debug == true) log.debug msg
 }
 
+// The Local Hub reports loraInfo.signal as 0 (only the YoLink cloud has real values), so a 0 is treated
+// as "no reading": rssi/signal are removed instead of showing a misleading "0 dBm".
 def fmtSignal(rssi) {
-    if (rssi == null) return
-    rememberState("rssi", rssi)
-    rememberState("signal", "${rssi} dBm")
+    Integer v = null
+    try { v = (rssi == null) ? null : (rssi as BigDecimal).intValue() } catch (ignored) { }
+    if (v == null) return
+    if (v == 0) {
+        ["rssi", "signal"].each { a ->
+            state.remove(a)
+            if (device.currentValue(a) != null) device.deleteCurrentState(a)
+        }
+        return
+    }
+    rememberState("rssi", v)
+    rememberState("signal", "${v} dBm")
 }
 
 private String activeScale() { parent?.temperatureScale() ?: (location?.temperatureScale ?: "F") }

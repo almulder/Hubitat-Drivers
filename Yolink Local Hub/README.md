@@ -26,6 +26,8 @@ This is an **App + drivers** that let Hubitat talk **directly** to the **YoLink 
 - Power Failure Alarm (PFA)
 - Motion Sensor (Indoor / Outdoor)
 - Finger (Garage Door Controller 2): open/close/push, optional binding to a Door Sensor for door state
+- Switch / Relay: on/off, state updates when switched at the device or in the YoLink app
+- Flex Fob / SmartRemote: buttons 1-4 as pushed (held on a long press on the Flex Fob)
 - MQTT Listener “device” (handles the message bus)
 
 > More YoLink device types can be added if I can get my hands on them
@@ -73,7 +75,7 @@ This is an **App + drivers** that let Hubitat talk **directly** to the **YoLink 
 
 ### 1) Install code in Hubitat
 - **Apps Code** → add the parent app from this folder → Save.
-- **Drivers Code** → add the **MQTT Listener** driver (required) plus the drivers you need (THSensor, Leak Sensor, Door Sensor, Motion Sensor, PFA) → Save.
+- **Drivers Code** → add the **MQTT Listener** driver (required) plus the drivers you need (THSensor, Leak Sensor, Door Sensor, Motion Sensor, PFA, Finger, Switch, SmartRemoter) → Save.
 - Or install everything with **Hubitat Package Manager** (search for *YoLink Local Hub*).
 
 ### 2) Add the App

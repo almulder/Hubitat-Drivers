@@ -2,6 +2,8 @@
  *  YoLink™ THSensor Device (Local API Edition)
  *  © 2025 Albert Mulder
  *  
+ *  1.2.3 - Signal hidden when the Local Hub reports 0 (it has no real signal reading); an old "0 dBm"
+ *          is removed from the device page.
  *  1.2.2 - New appStatus attribute on the device page: shows what to do while the YoLink app is out of
  *          date (HPM Repair, then Done in the app), and "OK" once it is current.
  *  1.2.1 - Works with YoLink app versions older than 1.3.0 again: if the app is older, the driver no longer
@@ -20,7 +22,7 @@
 
 import groovy.json.JsonSlurper
 
-def clientVersion() { return "1.2.2"}
+def clientVersion() { return "1.2.3"}
 def copyright()     { return "© 2025 Albert Mulder" }
 def bold(t)         { return "<strong>$t</strong>" }
 def driverName()    { return "YoLink™ THSensor (Local API Edition)"}
@@ -290,7 +292,7 @@ private void parseDevice(object) {
 
     // LoRa details
     if (devNetType) rememberState("loraDevNetType", devNetType)
-    if (signal != null) sendEvent(name: "signal", value: "${signal} dBm")
+    reportSignal(signal)
     if (gateways != null) rememberState("gateways", gateways as int)
     if (gatewayId != null) rememberState("gatewayId", gatewayId)
 
@@ -377,7 +379,7 @@ def processStateData(String payload) {
         }
 
         if (devNet) rememberState("loraDevNetType", devNet)
-        if (signal != null) sendEvent(name: "signal", value: "${signal} dBm")
+        reportSignal(signal)
         if (gateways != null) rememberState("gateways", gateways as int)
         if (gatewayId != null) rememberState("gatewayId", gatewayId)
 
@@ -495,3 +497,16 @@ def logDebug(msg) {
 
 /* Tolerate parent’s setup call; not exposed as a user command */
 def temperatureScale(String scale) { /* no-op; driver follows parent */ }
+
+/* The Local Hub reports loraInfo.signal as 0 (only the YoLink cloud has real values), so a 0 is
+   treated as "no reading": the signal attribute is removed instead of showing a misleading "0 dBm". */
+private void reportSignal(sig) {
+    Integer v = null
+    try { v = (sig == null) ? null : (sig as BigDecimal).intValue() } catch (ignored) { }
+    if (v == null) return
+    if (v == 0) {
+        if (device.currentValue("signal") != null) device.deleteCurrentState("signal")
+        return
+    }
+    sendEvent(name: "signal", value: "${v} dBm")
+}

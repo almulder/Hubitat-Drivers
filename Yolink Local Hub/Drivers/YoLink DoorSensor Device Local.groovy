@@ -2,6 +2,8 @@
  *  YoLink™ Door Sensor (Local API Edition)
  *  © 2025 Albert Mulder
  *
+ *  1.2.3 - Signal hidden when the Local Hub reports 0 (it has no real signal reading); an old "0 dBm"
+ *          is removed from the device page.
  *  1.2.2 - New appStatus attribute on the device page: shows what to do while the YoLink app is out of
  *          date (HPM Repair, then Done in the app), and "OK" once it is current.
  *  1.2.1 - Works with YoLink app versions older than 1.3.0 again: if the app is older, the driver no longer
@@ -17,7 +19,7 @@
  */
 import groovy.json.JsonSlurper
 
-def clientVersion() { "1.2.2" }
+def clientVersion() { "1.2.3" }
 def copyright()     { "© 2025 Albert Mulder" }
 def driverName()    { "YoLink™ Door Sensor (Local API Edition)" }
 
@@ -227,7 +229,7 @@ private void parseDevice(object) {
 
     if (reportAt) rememberState("reportAt", fmtTs(reportAt))
     if (devNetType) rememberState("loraDevNetType", devNetType)
-    if (signal != null) sendEvent(name: "signal", value: "${signal} dBm")
+    reportSignal(signal)
     if (gateways != null) rememberState("gateways", gateways as int)
     if (gatewayId != null) rememberState("gatewayId", gatewayId)
 
@@ -292,7 +294,7 @@ def processStateData(String payload) {
         if (changedAt) rememberState("stateChangedAt", fmtTs(changedAt))
 
         if (devNetType) rememberState("loraDevNetType", devNetType)
-        if (signal != null) sendEvent(name: "signal", value: "${signal} dBm")
+        reportSignal(signal)
         if (gateways != null) rememberState("gateways", gateways as int)
         if (gatewayId != null) rememberState("gatewayId", gatewayId)
 
@@ -406,4 +408,17 @@ private void updateContact(String rawState, String contact) {
     } else if (rawState) {
         logDebug("Unrecognised door state '${rawState}'; contact left unchanged")
     }
+}
+
+/* The Local Hub reports loraInfo.signal as 0 (only the YoLink cloud has real values), so a 0 is
+   treated as "no reading": the signal attribute is removed instead of showing a misleading "0 dBm". */
+private void reportSignal(sig) {
+    Integer v = null
+    try { v = (sig == null) ? null : (sig as BigDecimal).intValue() } catch (ignored) { }
+    if (v == null) return
+    if (v == 0) {
+        if (device.currentValue("signal") != null) device.deleteCurrentState("signal")
+        return
+    }
+    sendEvent(name: "signal", value: "${v} dBm")
 }
