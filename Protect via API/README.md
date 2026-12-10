@@ -47,6 +47,7 @@ If you upgrade from tomw's drivers, your doorbell cameras still use **UniFi Prot
 
 ## Change history
 
+- **2.0.7** Camera and Doorbell Camera: **Snapshot quality** setting (High / Normal, default High) replaces snapshot width and height, which Protect ignores.
 - **2.0.6** Snapshots work on cameras that don't support full HD.
 - **2.0.5** New **UniFi Protect Doorbell Camera** driver for doorbells with a package lens, with Take Picture main/package. Other cameras' Take Picture has no lens choice; calls that still pass a lens keep working.
 - **2.0.4** Restored Take Picture with the main/package lens choice exactly as in the original driver, so existing rules and pistons keep working. (2.0.3 had removed it.)

@@ -18,6 +18,7 @@ limitations under the License.
 
 Change history:
 
+2.0.7 - almulder - Snapshot quality setting (High / Normal) replaces snapshot width and height, which Protect ignores
 2.0.6 - almulder - Snapshots work on cameras without full HD (Protect refused highQuality=true on them)
 2.0.5 - almulder - Take Picture no longer shows the main/package lens choice; doorbell cameras with a package lens use the new UniFi Protect Doorbell Camera driver.  Calls that still pass "main" or "package" keep working (package falls back to main).
 2.0.4 - almulder - Take Picture with the "Camera lens to use" main/package choice is back exactly as in the original driver (2.0.3 removed it)
@@ -68,23 +69,22 @@ preferences
 {
     section
     {
-        input name: "snapWidth", type: "number", title: "snapshot width<br>(only used by apps that read it; snapshots are always full resolution)", defaultValue: 640
-        input name: "snapHeight", type: "number", title: "snapshot height<br>(only used by apps that read it; snapshots are always full resolution)", defaultValue: 360
+        input name: "snapQuality", type: "enum", title: "Snapshot quality<br>(High is the camera's full resolution, 1080p or more; only some models support it, the rest always give 640x360)", options: ["High", "Normal"], defaultValue: "High"
     }
 }
 
 def installed()
 {
-    device.updateSetting("snapWidth", 640)
-    device.updateSetting("snapHeight", 360)
-    
     updated()
 }
 
 def updated()
 {
-    updateDataValue("snapWidth", (snapWidth ?: 640).toString())
-    updateDataValue("snapHeight", (snapHeight ?: 360).toString())
+    // snapshot width and height were replaced by Snapshot quality
+    device.removeSetting("snapWidth")
+    device.removeSetting("snapHeight")
+    removeDataValue("snapWidth")
+    removeDataValue("snapHeight")
 }
 
 def uninstalled()
@@ -283,9 +283,9 @@ def take(lens = "main")
 def fetchSnapshot(lens = "main")
 {
     // the official API returns a full-resolution image; channel=package needs Protect 7.2+
-    // only ask for full HD on cameras that support it; Protect refuses the request otherwise
+    // High asks for full resolution, but only on cameras that support it; Protect refuses the request otherwise
     def cam = getParent()?.getBootstrap()?.cameras?.find { it.id == getCameraId() }
-    def fullHd = (false != cam?.featureFlags?.supportFullHdSnapshot)
+    def fullHd = ("Normal" != snapQuality) && (false != cam?.featureFlags?.supportFullHdSnapshot)
     def suffix = "/cameras/${getCameraId()}/snapshot?highQuality=${fullHd}" + ("package" == lens ? "&channel=package" : "")
     return getParent()?.apiRequest("GET", suffix)?.data
 }
