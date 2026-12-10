@@ -26,7 +26,7 @@ These are a rewrite of tomw's UniFi Protect drivers (Apache 2.0). The original d
 
 - Motion and smart detections (person, vehicle, animal, package, face, license plate)
 - Doorbell rings, and the doorbell LCD message (set and clear)
-- Full-resolution snapshots with **Take** on each camera. Doorbells with a package camera (such as the G4 Doorbell Pro) have **Take Package Picture** on their Doorbell device, which needs Protect 7.2+.
+- Full-resolution snapshots. **Take Picture** keeps the original "Camera lens to use" choice (`main` / `package`). `package` works on cameras with a package lens (such as the G4 Doorbell Pro, Protect 7.2+); on other cameras it falls back to `main`, as the original driver did.
 - Camera status LED on/off
 - Floodlight on/off, brightness, motion and `isDark`
 - Chime volume. The official API sets volume per paired doorbell, so the driver sets it on all of them.
@@ -42,7 +42,7 @@ These features from tomw's drivers can't be done through the official API, so th
 
 ## Change history
 
-- **2.0.3** Cameras no longer show a main/package lens choice; the Take Picture command is gone, since Take does the same. Package snapshots moved to the Doorbell device.
+- **2.0.4** Restored Take Picture with the main/package lens choice exactly as in the original driver, so existing rules and pistons keep working. (2.0.3 had removed it.)
 - **2.0.2** Removed everything the official API can't do: camera Set Recording Mode and `isDark`, chime Test Chime, doorbell Adjust Chime Type and `chimeDuration`.
 - **2.0.1** Snapshot file names no longer contain characters Hubitat refuses, such as apostrophes. Fixed a double initialize when the websocket closes.
 - **2.0.0** Rewritten for the official UniFi Protect Integration API.

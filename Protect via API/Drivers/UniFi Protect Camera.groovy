@@ -18,7 +18,7 @@ limitations under the License.
 
 Change history:
 
-2.0.3 - almulder - Removed the Take Picture command and its main/package lens choice (Take does the same).  Package snapshots are on the Doorbell device for cameras that have one.
+2.0.4 - almulder - Take Picture with the "Camera lens to use" main/package choice is back exactly as in the original driver (2.0.3 removed it)
 2.0.2 - almulder - Removed the setRecordingMode command and the isDark attribute (not available in the official API)
 2.0.1 - almulder - Snapshot file names no longer contain apostrophes or other characters Hubitat silently refuses to store
 2.0.0 - almulder - Uses the official UniFi Protect Integration API through the controller (API key).  Motion and smart detections come from Protect events; motion clears after 2 minutes if Protect never sends the end.  setRecordingMode is not available in the official API.
@@ -55,6 +55,8 @@ metadata
         
         command "clearImages"
         attribute "imageTimestamp", "string"
+        
+        command "takePicture", [[name: "Camera lens to use", type:"ENUM", constraints: knownLensUrls().keySet()]]
         
         attribute "smartDetectType", "string"
     }
@@ -189,6 +191,17 @@ def smartDetectEvent(smartDetectTypes)
     }
 }
 
+def knownLensUrls()
+{
+    def urls = 
+        [
+            "main": "snapshot",
+            "package": "package-snapshot"
+        ]
+    
+    return urls
+}
+
 def checkCamInfo(ffPath)
 {
     if(null != state.getAt(ffPath))
@@ -210,17 +223,39 @@ def hasSmartDetect()
     checkCamInfo("hasSmartDetect")
 }
 
-def takePicture(lens = null)
+def hasPackageCamera()
 {
-    // kept so apps that still call takePicture() keep working; same as take()
-    take()
+    checkCamInfo("hasPackageCamera")
 }
 
-def take()
+def takePicture(lens = "main")
 {
     try
     {
-        def stream = fetchSnapshot()
+        if(!knownLensUrls().keySet().contains(lens))
+        {
+            throw new Exception("\"${lens}\" lens type not supported")
+        }
+        
+        if("package" == lens && !hasPackageCamera())
+        {
+            throw new Exception("\"${lens}\" lens type not supported")
+        }
+        
+        take(lens)
+    }
+    catch (Exception e)
+    {
+        log.warn e.message
+        take()
+    }
+}
+
+def take(lens = "main")
+{
+    try
+    {
+        def stream = fetchSnapshot(lens)
 
         if(stream)
         {
@@ -254,10 +289,10 @@ def take()
     }
 }
 
-def fetchSnapshot()
+def fetchSnapshot(lens = "main")
 {
-    // the official API returns a full-resolution image
-    def suffix = "/cameras/${getCameraId()}/snapshot?highQuality=true"
+    // the official API returns a full-resolution image; channel=package needs Protect 7.2+
+    def suffix = "/cameras/${getCameraId()}/snapshot?highQuality=true" + ("package" == lens ? "&channel=package" : "")
     return getParent()?.apiRequest("GET", suffix)?.data
 }
 

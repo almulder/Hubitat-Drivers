@@ -18,7 +18,7 @@ limitations under the License.
 
 Change history:
 
-2.0.2 - almulder - Added Take Package Picture for doorbells with a package camera (e.g. G4 Doorbell Pro).  Needs Protect 7.2+.
+2.0.3 - almulder - Removed Take Package Picture again; package snapshots are taken with Take Picture (package) on the camera device, as in the original driver
 2.0.1 - almulder - Removed adjustChimeType and the chimeDuration attribute (not available in the official API)
 2.0.0 - almulder - Uses the official UniFi Protect Integration API through the controller.  clearNotification shows the NVR's default message.  adjustChimeType is not available in the official API.
 1.4.4 - tomw - Added notificationText attribute for doorbells
@@ -39,23 +39,14 @@ metadata
         
         command "push", ["number"]
         command "clearNotification"
-        command "takePackagePicture"
-        command "clearImages"
         
         attribute "notificationText", "string"
-        attribute "image", "string"
-        attribute "imageTimestamp", "string"
     }
 }
 
 def installed()
 {
     sendEvent(name: "numberOfButtons", value: 1)
-}
-
-def uninstalled()
-{
-    deleteImageFile()
 }
 
 def processEvent(event)
@@ -114,10 +105,17 @@ def clearNotification()
 
 def removeStaleAttributes()
 {
-    // attributes the official API can't provide; clear old values left by earlier driver versions
-    if(state.staleRemoved) { return }
-    device.deleteCurrentState("chimeDuration")
-    state.staleRemoved = true
+    // attributes the official API can't provide, or that 2.0.2 briefly added; clear old values
+    if(state.staleRemoved2) { return }
+    
+    ["chimeDuration", "image", "imageTimestamp"].each { device.deleteCurrentState(it) }
+    
+    // package snapshot file left by 2.0.2
+    def oldFile = [device.getDisplayName() ?: "", device.getDeviceNetworkId(), "package"].join("_").replaceAll(/[^A-Za-z0-9._-]/, "_").replaceAll(/_+/, "_") + ".jpg"
+    try { deleteHubFile(oldFile) } catch (Exception e) { }
+    
+    state.remove("staleRemoved")
+    state.staleRemoved2 = true
 }
 
 def updateDoorbell(dataMap)
@@ -138,89 +136,4 @@ def getDoorbellUrlSuffix()
     def baseUrlSuffix = "/cameras/" + id
     
     return baseUrlSuffix
-}
-
-//////////////////////////////////////
-// Package camera snapshots
-//////////////////////////////////////
-
-def takePackagePicture()
-{
-    try
-    {
-        def cam = parent?.getBootstrap()?.cameras?.find { it.id == getCameraId() }
-        if(cam && !cam.featureFlags?.hasPackageCamera)
-        {
-            log.warn "takePackagePicture(): ${device.displayName} has no package camera"
-            return
-        }
-        
-        def stream = getParent()?.apiRequest("GET", "/cameras/${getCameraId()}/snapshot?highQuality=true&channel=package")?.data
-        if(!stream) { return }
-        
-        byte[] imageArr = readStream(stream)
-        
-        deleteImageFile(currentImageFile())
-        uploadHubFile(fileName(), imageArr)
-        
-        sendEvent(name: "image", value: "file:${fileName()}", isStateChange: true)
-        sendEvent(name: "imageTimestamp", value: now())
-    }
-    catch (Exception e)
-    {
-        log.warn "takePackagePicture() failed: ${e.message}"
-    }
-}
-
-def clearImages()
-{
-    deleteImageFile()
-    sendEvent(name: "image", value: "n/a")
-    sendEvent(name: "imageTimestamp", value: "n/a")
-}
-
-def getCameraId()
-{
-    return device.getDeviceNetworkId()?.split('-')?.getAt(0)
-}
-
-def readStream(stream)
-{
-    ByteArrayOutputStream outputStream = new ByteArrayOutputStream()
-    byte[] buffer = new byte[8192]
-    
-    int count
-    while((count = stream.read(buffer)) != -1)
-    {
-        outputStream.write(buffer, 0, count)
-    }
-    
-    outputStream.close()
-    return outputStream.toByteArray()
-}
-
-def fileName()
-{
-    // Hubitat's file storage only accepts plain names
-    def raw = [device.getDisplayName() ?: "", device.getDeviceNetworkId(), "package"].join("_")
-    return raw.replaceAll(/[^A-Za-z0-9._-]/, "_").replaceAll(/_+/, "_") + ".jpg"
-}
-
-def currentImageFile()
-{
-    return device.currentValue("image")?.replace("file:", "")
-}
-
-def deleteImageFile(name = fileName())
-{
-    if([null, "n/a"].contains(name)) { return }
-    
-    try
-    {
-        deleteHubFile(name)
-    }
-    catch (Exception e)
-    {
-        log.debug "deleteImageFile(${name}) skipped: ${e.message}"
-    }
 }
