@@ -18,6 +18,7 @@ limitations under the License.
 
 Change history:
 
+2.0.1 - almulder - Removed adjustChimeType and the chimeDuration attribute (not available in the official API)
 2.0.0 - almulder - Uses the official UniFi Protect Integration API through the controller.  clearNotification shows the NVR's default message.  adjustChimeType is not available in the official API.
 1.4.4 - tomw - Added notificationText attribute for doorbells
 1.4.3 - tomw - Added adjustChimeType command.  Can be used to disable and enable chimes in automations.
@@ -38,11 +39,6 @@ metadata
         command "push", ["number"]
         command "clearNotification"
         
-        command "adjustChimeType", 
-            [[name: "Chime type to set*", type:"ENUM", constraints: knownChimeTypes().keySet()], 
-             [name: "Chime duration in msec (only applies to digital)", type:"NUMBER"]]
-        
-        attribute "chimeDuration", "number"
         attribute "notificationText", "string"
     }
 }
@@ -65,12 +61,9 @@ def processEvent(event)
         push(1)
     }
     
-    def events = [[:]]
+    removeStaleAttributes()
     
-    if(null != event.chimeDuration)
-    {
-        events += [name: "chimeDuration", value: event.chimeDuration]
-    }
+    def events = []
     
     if(null != event.lcdMessage)
     {
@@ -109,21 +102,12 @@ def clearNotification()
     updateDoorbell([lcdMessage: [type: "CUSTOM_MESSAGE", text: defaultText, resetAt: null]])
 }
 
-def adjustChimeType(String type = "none", duration = 1000)
+def removeStaleAttributes()
 {
-    log.warn "adjustChimeType(${type}): the doorbell's chime type can't be changed through the official UniFi Protect API.  Change it in the Protect app instead."
-}
-
-def knownChimeTypes()
-{
-    def chimes = 
-        [
-            "none": 0,
-            "mechanical": 300,
-            "digital": 1000
-        ]
-    
-    return chimes
+    // attributes the official API can't provide; clear old values left by earlier driver versions
+    if(state.staleRemoved) { return }
+    device.deleteCurrentState("chimeDuration")
+    state.staleRemoved = true
 }
 
 def updateDoorbell(dataMap)

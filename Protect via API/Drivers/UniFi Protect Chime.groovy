@@ -18,6 +18,7 @@ limitations under the License.
 
 Change history:
 
+2.0.1 - almulder - Removed testChime (not available in the official API)
 2.0.0 - almulder - Uses the official UniFi Protect Integration API through the controller.  Volume is set on every paired doorbell's ring settings.  testChime is not available in the official API.
 1.4.9 - almulder - processEvent() no longer sends an empty event
 1.4.4 - tomw - Support chimes and viewports
@@ -30,8 +31,6 @@ metadata
     {
         capability "AudioVolume"
         capability "Switch"
-        
-        command "testChime"
         
         attribute "previousVolume", "number"
     }
@@ -148,11 +147,6 @@ def updateChime(dataMap)
     {
         log.debug "updateChime(${dataMap}) failed: ${e.message}"
     }
-}
-
-def testChime()
-{
-    log.warn "testChime(): playing the chime isn't available in the official UniFi Protect API."
 }
 
 def getChimesUrlSuffix()

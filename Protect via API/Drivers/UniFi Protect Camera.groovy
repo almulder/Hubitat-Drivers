@@ -18,6 +18,7 @@ limitations under the License.
 
 Change history:
 
+2.0.2 - almulder - Removed the setRecordingMode command and the isDark attribute (not available in the official API)
 2.0.1 - almulder - Snapshot file names no longer contain apostrophes or other characters Hubitat silently refuses to store
 2.0.0 - almulder - Uses the official UniFi Protect Integration API through the controller (API key).  Motion and smart detections come from Protect events; motion clears after 2 minutes if Protect never sends the end.  setRecordingMode is not available in the official API.
 1.4.11 - almulder - Full-resolution snapshots through the official integration API when a Protect API key is set on the controller (falls back to the sized snapshot otherwise)
@@ -54,11 +55,8 @@ metadata
         command "clearImages"
         attribute "imageTimestamp", "string"
         
-        command "setRecordingMode", ["mode"]
-        
         command "takePicture", [[name: "Camera lens to use", type:"ENUM", constraints: knownLensUrls().keySet()]]
         
-        attribute "isDark", "enum", ["true", "false"]
         attribute "smartDetectType", "string"
     }
 }
@@ -98,11 +96,8 @@ def processEvent(event)
         return
     }
     
-    if(null != event.isDark)
-    {
-        sendEvent(name: "isDark", value: event.isDark)        
-    }
-    
+    removeStaleAttributes()
+
     if(null != event.isMotionDetected)
     {
         sendEvent(name: "motion", value: event.isMotionDetected ? "active" : "inactive")
@@ -138,6 +133,14 @@ def processEvent(event)
         //   events that have it, only pass along types we haven't already reported for this event id.
         smartDetectEvent(newSmartDetectTypes(event))
     }
+}
+
+def removeStaleAttributes()
+{
+    // attributes the official API can't provide; clear old values left by earlier driver versions
+    if(state.staleRemoved) { return }
+    device.deleteCurrentState("isDark")
+    state.staleRemoved = true
 }
 
 def motionTimeout()
@@ -314,11 +317,6 @@ def clearImages()
     deleteImageFile()
     sendEvent(name: "image", value: "n/a")
     sendEvent(name: "imageTimestamp", value: "n/a")
-}
-
-def setRecordingMode(mode)
-{
-    log.warn "setRecordingMode(${mode}): recording mode can't be changed through the official UniFi Protect API.  Change it in the Protect app instead."
 }
 
 def on()

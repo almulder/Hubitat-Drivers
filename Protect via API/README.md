@@ -34,15 +34,14 @@ These are a rewrite of tomw's UniFi Protect drivers (Apache 2.0). The original d
 
 ## Not available in the official API
 
-These commands still exist so rules don't break, but they only log a warning:
+These features from tomw's drivers can't be done through the official API, so they have been removed:
 
-- Camera `setRecordingMode`
-- Chime `testChime`
-- Doorbell `adjustChimeType`
-
-The camera `isDark` attribute is not updated, because the official API has no darkness or IR information for cameras.
+- Camera: Set Recording Mode, and the `isDark` attribute (the API has no darkness or IR information for cameras)
+- Chime: Test Chime
+- Doorbell: Adjust Chime Type, and the `chimeDuration` attribute
 
 ## Change history
 
+- **2.0.2** Removed everything the official API can't do: camera Set Recording Mode and `isDark`, chime Test Chime, doorbell Adjust Chime Type and `chimeDuration`.
 - **2.0.1** Snapshot file names no longer contain characters Hubitat refuses, such as apostrophes. Fixed a double initialize when the websocket closes.
 - **2.0.0** Rewritten for the official UniFi Protect Integration API.
