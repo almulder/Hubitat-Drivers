@@ -18,6 +18,8 @@ limitations under the License.
 
 Change history:
 
+2.0.6 - almulder - Snapshots work on cameras without full HD (Protect refused highQuality=true on them)
+2.0.5 - almulder - Take Picture no longer shows the main/package lens choice; doorbell cameras with a package lens use the new UniFi Protect Doorbell Camera driver.  Calls that still pass "main" or "package" keep working (package falls back to main).
 2.0.4 - almulder - Take Picture with the "Camera lens to use" main/package choice is back exactly as in the original driver (2.0.3 removed it)
 2.0.2 - almulder - Removed the setRecordingMode command and the isDark attribute (not available in the official API)
 2.0.1 - almulder - Snapshot file names no longer contain apostrophes or other characters Hubitat silently refuses to store
@@ -56,7 +58,7 @@ metadata
         command "clearImages"
         attribute "imageTimestamp", "string"
         
-        command "takePicture", [[name: "Camera lens to use", type:"ENUM", constraints: knownLensUrls().keySet()]]
+        command "takePicture"
         
         attribute "smartDetectType", "string"
     }
@@ -230,25 +232,14 @@ def hasPackageCamera()
 
 def takePicture(lens = "main")
 {
-    try
+    // the lens choice moved to the UniFi Protect Doorbell Camera driver; rules and pistons that
+    //   still pass a lens keep working
+    if(lens && "main" != lens)
     {
-        if(!knownLensUrls().keySet().contains(lens))
-        {
-            throw new Exception("\"${lens}\" lens type not supported")
-        }
-        
-        if("package" == lens && !hasPackageCamera())
-        {
-            throw new Exception("\"${lens}\" lens type not supported")
-        }
-        
-        take(lens)
+        log.warn "takePicture(${lens}): this camera has no ${lens} lens, taking a normal picture instead"
     }
-    catch (Exception e)
-    {
-        log.warn e.message
-        take()
-    }
+    
+    take()
 }
 
 def take(lens = "main")
@@ -292,7 +283,10 @@ def take(lens = "main")
 def fetchSnapshot(lens = "main")
 {
     // the official API returns a full-resolution image; channel=package needs Protect 7.2+
-    def suffix = "/cameras/${getCameraId()}/snapshot?highQuality=true" + ("package" == lens ? "&channel=package" : "")
+    // only ask for full HD on cameras that support it; Protect refuses the request otherwise
+    def cam = getParent()?.getBootstrap()?.cameras?.find { it.id == getCameraId() }
+    def fullHd = (false != cam?.featureFlags?.supportFullHdSnapshot)
+    def suffix = "/cameras/${getCameraId()}/snapshot?highQuality=${fullHd}" + ("package" == lens ? "&channel=package" : "")
     return getParent()?.apiRequest("GET", suffix)?.data
 }
 

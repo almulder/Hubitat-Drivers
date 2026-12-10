@@ -18,6 +18,8 @@ limitations under the License.
 
 Change history:
 
+2.0.3 - almulder - Keep each camera's supportFullHdSnapshot flag so snapshots work on cameras without full HD
+2.0.2 - almulder - New camera devices for doorbells with a package lens use the UniFi Protect Doorbell Camera driver
 2.0.1 - almulder - Fix double initialize when the websocket closes; ignore non-JSON messages quietly
 2.0.0 - almulder - Rewritten for the official UniFi Protect Integration API (API key only, no username/password login).
                    Events arrive as JSON over /v1/subscribe/updates (Protect 7.4+) or /v1/subscribe/events plus polling (older).
@@ -305,7 +307,8 @@ def readBootstrap()
                             hasSmartDetect: !smartTypes.isEmpty(),
                             smartDetectTypes: smartTypes,
                             hasPackageCamera: it.hasPackageCamera ? true : false,
-                            hasLedStatus: it.featureFlags?.hasLedStatus]]
+                            hasLedStatus: it.featureFlags?.hasLedStatus,
+                            supportFullHdSnapshot: it.featureFlags?.supportFullHdSnapshot]]
         }
 
         def subLights = lights.collect
@@ -410,7 +413,9 @@ def manageChildDevice(it)
 
     if((it.name && it.id) && !findChildDevice(it.id, it.typeName))
     {
-        createChildDevice(it.name, it.id, it.typeName)
+        // doorbells with a package lens get the driver that offers the main/package choice
+        def driverName = ("motion" == it.typeName && it.featureFlags?.hasPackageCamera) ? "UniFi Protect Doorbell Camera" : null
+        createChildDevice(it.name, it.id, it.typeName, driverName)
     }
 
     if((it.name && it.id) && it.featureFlags?.isDoorbell && !findChildDevice(it.id, "doorbell"))
@@ -477,7 +482,7 @@ def childTypeTranslation()
           motion: "Camera", viewer: "Viewer" ]
 }
 
-def createChildDevice(name, id, deviceType)
+def createChildDevice(name, id, deviceType, driverName = null)
 {
     def typeAlias = childTypeTranslation()?.getAt(deviceType)
 
@@ -485,10 +490,17 @@ def createChildDevice(name, id, deviceType)
     {
         if(!typeAlias) { throw new Exception("Unknown device type: ${deviceType}") }
 
-        addChildDevice("UniFi Protect " + typeAlias, childDni(id, deviceType), [name: childName(name, deviceType), label: childName(name, deviceType), isComponent: false])
+        addChildDevice(driverName ?: ("UniFi Protect " + typeAlias), childDni(id, deviceType), [name: childName(name, deviceType), label: childName(name, deviceType), isComponent: false])
     }
     catch(com.hubitat.app.exception.UnknownDeviceTypeException e)
     {
+        if(driverName)
+        {
+            // Doorbell Camera driver not installed: fall back to the regular camera driver
+            createChildDevice(name, id, deviceType)
+            return
+        }
+
         log.info "Couldn't create device for ${name}.  Check to make sure this driver is installed: UniFi Protect ${typeAlias}"
     }
     catch (Exception e)
