@@ -1,0 +1,135 @@
+/*
+
+Copyright 2022 - tomw
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software
+distributed under the License is distributed on an "AS IS" BASIS,
+WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+See the License for the specific language governing permissions and
+limitations under the License.
+
+-------------------------------------------
+
+Change history:
+
+2.0.0 - almulder - Uses the official UniFi Protect Integration API through the controller.  On/off uses isLightForceEnabled.  Motion clears after 60 seconds if Protect doesn't send an update.
+1.4.9 - almulder - Renamed operateLight() parameter so it no longer shadows state
+1.4.5 - tomw - Bugfixes for motion on Lights
+1.3.6 - tomw - Improved event handling
+1.3.4 - tomw - Added light support and "isDark" attribute on cameras and lights
+
+*/
+
+metadata
+{
+    definition(name: "UniFi Protect Light", namespace: "tomw", author: "tomw", importUrl: "")
+    {
+        capability "MotionSensor"
+        capability "Switch"
+        capability "SwitchLevel"
+        
+        attribute "isDark", "enum", ["true", "false"]
+    }
+}
+
+def processEvent(event)
+{
+    if(!event)
+    {
+        return
+    }
+    
+    if(null != event.isLightOn)
+    {
+        sendEvent(name: "switch", value: event.isLightOn ? "on" : "off")
+    }    
+    
+    if(null != event.lightDeviceSettings?.ledLevel)
+    {
+        sendEvent(name: "level", value: brightToPercent(event.lightDeviceSettings.ledLevel))
+    }
+    
+    if(null != event.isDark)
+    {
+        sendEvent(name: "isDark", value: event.isDark)        
+    }
+    
+    if(null != event.isMotionDetected)
+    {
+        sendEvent(name: "motion", value: event.isMotionDetected ? "active" : "inactive")
+    }
+    
+    if(null != event.isPirMotionDetected)
+    {
+        sendEvent(name: "motion", value: event.isPirMotionDetected ? "active" : "inactive")
+        
+        if(event.isPirMotionDetected)
+        {
+            // light motion events have no "end", so clear it ourselves
+            runIn(60, "motionTimeout")
+        }
+    }
+}
+
+def motionTimeout()
+{
+    sendEvent(name: "motion", value: "inactive")
+}
+
+private brightToPercent(bright)
+{
+    def res = ((bright - 1) * 20).toInteger()
+    return (res > 100) ? 100 : ((res < 0) ? 0 : res)
+}
+
+private percentToBright(percent)
+{
+    def res = Math.round((percent / 20) + 1)
+    return (res > 6) ? 6 : ((res < 1) ? 1 : res)
+}
+
+def on()
+{
+    operateLight(true)
+}
+
+def off()
+{
+    operateLight(false)
+}
+
+def operateLight(isOn)
+{
+    updateLight([isLightForceEnabled: isOn])
+}
+
+def setLevel(level)
+{
+    updateLight([lightDeviceSettings: [ledLevel: percentToBright(level)]])
+}
+
+def updateLight(dataMap)
+{
+    try
+    {
+        getParent()?.apiPatch(getLightUrlSuffix(), dataMap)
+    }
+    catch (Exception e)
+    {
+        log.debug "updateLight(${dataMap}) failed: ${e.message}"
+    }
+}
+
+def getLightUrlSuffix()
+{
+    def id = device.getDeviceNetworkId()?.split('-')?.getAt(0)
+    def baseUrlSuffix = "/lights/" + id
+    
+    return baseUrlSuffix
+}
